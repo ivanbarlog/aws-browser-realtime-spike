@@ -1,0 +1,26 @@
+import { util } from "@aws-appsync/utils";
+
+export function onPublish(ctx) {
+  return ctx.events;
+}
+
+/**
+ * The spike reports what a subscribe handler can see. Subscribing to `/spike/debug` fails on
+ * purpose with a message that lists the identity and the request headers of the subscription.
+ */
+export function onSubscribe(ctx) {
+  const path = ctx.info.channel.path;
+  const userId = ctx.identity != null ? ctx.identity.handlerContext?.userId : undefined;
+  if (path === "/spike/debug") {
+    util.error(
+      JSON.stringify({
+        userId: userId ?? null,
+        headerNames: Object.keys(ctx.request.headers),
+        hasCookie: ctx.request.headers.cookie != null,
+      }),
+    );
+  }
+  if (path === "/spike/broadcast" || path.startsWith("/spike/broadcast/")) return;
+  if (userId != null && path === `/spike/user/${userId}`) return;
+  util.unauthorized();
+}

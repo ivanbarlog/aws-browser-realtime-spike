@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Realtime spike: IoT Core vs AppSync Events vs API Gateway WebSocket</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 2rem;
+        max-width: 70rem;
+      }
+      fieldset {
+        margin-bottom: 1rem;
+      }
+      button {
+        margin: 0.15rem;
+      }
+      pre {
+        background: #f4f4f4;
+        padding: 0.75rem;
+        max-height: 22rem;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Realtime spike: IoT Core vs AppSync Events vs API Gateway WebSocket</h1>
+    <p>
+      Cookie says <strong id="me">nobody</strong>. Connections:
+      <strong id="connections">none</strong>
+    </p>
+    <p>
+      Tabs of one browser share the cookie. Sign in as alice and connect in the first tab before you
+      sign in as bob in the second, or use a private window for bob.
+    </p>
+    <fieldset>
+      <legend>Session cookie</legend>
+      <input id="user" value="alice" />
+      <button id="login">Sign in</button>
+    </fieldset>
+    <fieldset>
+      <legend>Connect</legend>
+      <button id="connect-iot">IoT Core (@beesolve/realtime-client)</button>
+      <button id="connect-appsync">AppSync Events via CloudFront</button>
+      <button id="connect-apigw">API Gateway WebSocket via CloudFront</button>
+      <button id="disconnect">Disconnect all</button>
+    </fieldset>
+    <fieldset>
+      <legend>Publish from the backend</legend>
+      <button data-publish="iot-user">IoT to me</button>
+      <button data-publish="iot-all">IoT broadcast</button>
+      <button data-publish="appsync-user">AppSync to me</button>
+      <button data-publish="appsync-all">AppSync broadcast</button>
+      <button data-publish="apigw-user">API Gateway to me</button>
+      <button data-publish="apigw-all">API Gateway broadcast</button>
+    </fieldset>
+    <h2>Log</h2>
+    <pre id="log"></pre>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

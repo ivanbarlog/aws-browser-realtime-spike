@@ -1,0 +1,5 @@
+node_modules
+cdk.out
+site/dist
+outputs.json
+.DS_Store

@@ -1,0 +1,4 @@
+{
+  "*": "bun fmt --no-script",
+  "**/*.{js,ts,jsx,tsx}": "oxlint"
+}

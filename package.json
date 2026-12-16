@@ -1,0 +1,48 @@
+{
+  "name": "aws-browser-realtime-spike",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build:site": "bun site/build.ts",
+    "cdk": "cdk",
+    "deploy": "bun run build:site && bun run cdk deploy --require-approval never --outputs-file outputs.json",
+    "destroy": "bun run cdk destroy --force",
+    "verify": "bun verify.ts",
+    "verify:isolation": "bun verifyIsolation.ts",
+    "type-check": "tsc --noEmit",
+    "lint": "oxlint .",
+    "fmt": "bun fmt --no-script",
+    "check": "bun fmt --no-script --check && oxlint . && tsc --noEmit",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "@aws-crypto/sha256-js": "6.0.1",
+    "@aws-sdk/client-apigatewaymanagementapi": "3.1191.0",
+    "@aws-sdk/client-dynamodb": "3.1191.0",
+    "@aws-sdk/client-iot-data-plane": "3.1191.0",
+    "@aws-sdk/lib-dynamodb": "3.1191.0",
+    "@beesolve/cdk-constructs": "1.2.0",
+    "@beesolve/dynamo-helpers": "1.0.1",
+    "@beesolve/realtime-client": "0.2.0",
+    "@beesolve/realtime-core": "0.2.0",
+    "@beesolve/realtime-server": "0.2.0",
+    "@smithy/protocol-http": "5.6.2",
+    "@smithy/signature-v4": "5.7.6",
+    "aws-cdk-lib": "2.279.0",
+    "constructs": "10.8.1",
+    "valibot": "1.6.0"
+  },
+  "devDependencies": {
+    "@beesolve/lint-config": "1.0.3",
+    "@types/aws-lambda": "8.10.165",
+    "@types/bun": "1.4.5",
+    "@types/node": "26.6.12",
+    "aws-cdk": "2.1150.0",
+    "husky": "9.1.7",
+    "nano-staged": "1.0.2",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "6.0.3"
+  }
+}
