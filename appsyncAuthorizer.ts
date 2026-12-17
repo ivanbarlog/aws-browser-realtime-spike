@@ -1,3 +1,4 @@
+import { listGroupsForUser } from "./groups.ts";
 import { readCookie, verifySession } from "./session.ts";
 
 const secret = process.env.SESSION_SECRET ?? "";
@@ -39,7 +40,9 @@ export async function handler(event: AppSyncAuthorizerEvent): Promise<AppSyncAut
       isAuthorized: operation !== "EVENT_CONNECT" && operation !== "EVENT_PUBLISH",
       ttlOverride: 0,
     };
-  return { isAuthorized: true, handlerContext: { userId }, ttlOverride: 0 };
+  // handlerContext supports string values only, so the groups travel as a comma separated list.
+  const groups = (await listGroupsForUser(userId)).join(",");
+  return { isAuthorized: true, handlerContext: { userId, groups }, ttlOverride: 0 };
 }
 
 function findHeader(props: {

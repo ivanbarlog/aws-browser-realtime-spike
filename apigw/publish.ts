@@ -3,6 +3,7 @@ import {
   GoneException,
   PostToConnectionCommand,
 } from "@aws-sdk/client-apigatewaymanagementapi";
+import type { QueryCommandInput } from "@aws-sdk/lib-dynamodb";
 import { DeleteCommand } from "@aws-sdk/lib-dynamodb";
 import { queryAll, toDynamoClient } from "@beesolve/dynamo-helpers";
 
@@ -17,29 +18,21 @@ const management = new ApiGatewayManagementApiClient({ endpoint: callbackUrl });
  * `PostToConnection` once per connection and clean up connections that are gone.
  */
 export async function publishToApiGateway(props: {
-  readonly to: { readonly userId: string } | { readonly broadcast: true };
+  readonly to:
+    | { readonly userId: string }
+    | { readonly group: string }
+    | { readonly broadcast: true };
   readonly message: unknown;
 }): Promise<{ connections: number; sent: number; gone: number; failed: Array<string> }> {
   const items = await queryAll({
     dynamo,
-    input:
-      "broadcast" in props.to
-        ? {
-            TableName: tableName,
-            KeyConditionExpression: "pk = :pk",
-            ExpressionAttributeValues: { ":pk": "connection" },
-          }
-        : {
-            TableName: tableName,
-            IndexName: byUserIndexName,
-            KeyConditionExpression: "userId = :userId",
-            ExpressionAttributeValues: { ":userId": props.to.userId },
-          },
+    input: toQuery(props.to),
   });
   const data = Buffer.from(JSON.stringify(props.message));
   const results = await Promise.allSettled(
     items.map(async (item) => {
       const connectionId = String(item.sk);
+      const partition = String(item.pk);
       try {
         await management.send(
           new PostToConnectionCommand({ ConnectionId: connectionId, Data: data }),
@@ -48,7 +41,7 @@ export async function publishToApiGateway(props: {
       } catch (error) {
         if (!(error instanceof GoneException)) throw error;
         await dynamo.send(
-          new DeleteCommand({ TableName: tableName, Key: { pk: "connection", sk: connectionId } }),
+          new DeleteCommand({ TableName: tableName, Key: { pk: partition, sk: connectionId } }),
         );
         return "gone" as const;
       }
@@ -63,5 +56,30 @@ export async function publishToApiGateway(props: {
     failed: results.flatMap((result) =>
       result.status === "rejected" ? [String(result.reason)] : [],
     ),
+  };
+}
+
+function toQuery(
+  to: { userId: string } | { group: string } | { broadcast: true },
+): QueryCommandInput {
+  if ("broadcast" in to) {
+    return {
+      TableName: tableName,
+      KeyConditionExpression: "pk = :pk",
+      ExpressionAttributeValues: { ":pk": "connection" },
+    };
+  }
+  if ("group" in to) {
+    return {
+      TableName: tableName,
+      KeyConditionExpression: "pk = :pk",
+      ExpressionAttributeValues: { ":pk": `group#${to.group}` },
+    };
+  }
+  return {
+    TableName: tableName,
+    IndexName: byUserIndexName,
+    KeyConditionExpression: "userId = :userId",
+    ExpressionAttributeValues: { ":userId": to.userId },
   };
 }

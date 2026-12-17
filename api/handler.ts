@@ -1,9 +1,11 @@
 import { createRealtimePublisher } from "@beesolve/realtime-server/publish";
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda";
 
+import { mirrorMembership } from "../apigw/membership.ts";
 import { publishToApiGateway } from "../apigw/publish.ts";
 import { publishToAppSync } from "../appsyncPublish.ts";
 import { ping, sessionCookieName } from "../channels.ts";
+import { listGroupsForUser, setMembership } from "../groups.ts";
 import { readCookie, signSession, verifySession } from "../session.ts";
 
 const secret = process.env.SESSION_SECRET ?? "";
@@ -14,7 +16,12 @@ const publisher = createRealtimePublisher();
 
 interface PublishRequest {
   readonly transport: "iot" | "appsync" | "apigw";
-  readonly to: { readonly userId: string } | { readonly broadcast: true };
+  readonly to:
+    | { readonly userId: string }
+    | { readonly group: string }
+    | { readonly broadcast: true };
+  /** The text of the message, so a test can tell which target a message was published to. */
+  readonly text?: string;
   /** Padding that grows the JSON body to roughly this size. */
   readonly bytes?: number;
   /** AppSync only: a sub-channel of the broadcast channel, to test wildcard subscriptions. */
@@ -38,6 +45,10 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
     return json({ body: { token: signSession({ userId, secret, ttlSeconds: 300 }) } });
   }
   if (path === "/api/publish" && method === "POST") return publish(event);
+  if (path === "/api/groups" && method === "GET") {
+    return json({ body: { groups: await listGroupsForUser(userId) } });
+  }
+  if (path === "/api/groups" && method === "POST") return changeMembership(event);
   return json({ status: 404, body: { error: "not found" } });
 }
 
@@ -53,16 +64,32 @@ function login(event: APIGatewayProxyEventV2): APIGatewayProxyResultV2 {
   });
 }
 
+interface MembershipRequest {
+  readonly userId: string;
+  readonly groupId: string;
+  readonly member: boolean;
+}
+
+/** Spike only: any signed-in user can change the membership of any user. */
+async function changeMembership(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> {
+  const request: MembershipRequest = JSON.parse(readBody(event));
+  await setMembership(request);
+  const mirrored = await mirrorMembership(request);
+  return json({ body: { ...request, mirroredConnections: mirrored.connections } });
+}
+
+function readBody(event: APIGatewayProxyEventV2): string {
+  return event.isBase64Encoded === true
+    ? Buffer.from(event.body ?? "", "base64").toString("utf8")
+    : (event.body ?? "{}");
+}
+
 async function publish(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> {
-  const body =
-    event.isBase64Encoded === true
-      ? Buffer.from(event.body ?? "", "base64").toString("utf8")
-      : (event.body ?? "{}");
-  const request: PublishRequest = JSON.parse(body);
+  const request: PublishRequest = JSON.parse(readBody(event));
   const message = {
     id: crypto.randomUUID(),
     sentAt: Date.now(),
-    text: "hello",
+    text: request.text ?? "hello",
     pad: "x".repeat(Math.max(0, (request.bytes ?? 0) - 80)),
   };
   const startedAt = Date.now();
@@ -76,10 +103,7 @@ async function publish(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyRe
       body: { transport: "apigw", ms: Date.now() - startedAt, id: message.id, ...result },
     });
   }
-  const channel =
-    "broadcast" in request.to
-      ? `/spike/broadcast${request.subChannel == null ? "" : `/${request.subChannel}`}`
-      : `/spike/user/${request.to.userId}`;
+  const channel = toAppSyncChannel(request);
   const result = await publishToAppSync({
     httpDns: appsyncHttpDns,
     region,
@@ -102,4 +126,12 @@ function json(props: {
     cookies: props.cookies,
     body: JSON.stringify(props.body),
   };
+}
+
+function toAppSyncChannel(request: PublishRequest): string {
+  if ("broadcast" in request.to) {
+    return `/spike/broadcast${request.subChannel == null ? "" : `/${request.subChannel}`}`;
+  }
+  if ("group" in request.to) return `/spike/group/${request.to.group}`;
+  return `/spike/user/${request.to.userId}`;
 }

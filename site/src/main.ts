@@ -10,6 +10,7 @@ interface Received {
   readonly id: string;
   readonly latencyMs: number;
   readonly bytes: number;
+  readonly text: string;
 }
 
 interface AppSyncConnection {
@@ -39,6 +40,9 @@ const spike = {
   connectIot,
   connectAppsync,
   connectApiGateway,
+  listGroups,
+  setMembership,
+  appsyncSubscribeGroups,
   appsyncSubscribe,
   appsyncFetchPublish,
   rawMqttSubscribe,
@@ -80,6 +84,7 @@ async function connectIot(): Promise<void> {
         where: "ping",
         id: payload.id,
         sentAt: payload.sentAt,
+        text: payload.text,
         bytes: JSON.stringify(payload).length,
       }),
     { onInvalid: (error) => log(`iot invalid: ${error.message}`) },
@@ -97,6 +102,7 @@ async function rawMqttSubscribe(filter: string): Promise<{ ok: boolean; error?: 
           where: topic,
           id: parsed?.id ?? "?",
           sentAt: parsed?.sentAt,
+          text: parsed?.text ?? "",
           bytes: payload.length,
         });
       });
@@ -149,6 +155,7 @@ async function connectAppsync(
           where: message.id ?? "?",
           id: parsed?.id ?? "?",
           sentAt: parsed?.sentAt,
+          text: parsed?.text ?? "",
           bytes: message.event.length,
         });
       }
@@ -183,6 +190,7 @@ async function connectApiGateway(): Promise<{ ok: boolean; error?: string }> {
         where: "connection",
         id: parsed?.id ?? "?",
         sentAt: parsed?.sentAt,
+        text: parsed?.text ?? "",
         bytes: String(event.data).length,
       });
     };
@@ -225,6 +233,31 @@ async function appsyncFetchPublish(props: {
   return { status: response.status, body: await response.text() };
 }
 
+async function listGroups(): Promise<Array<string>> {
+  const response = await fetch("/api/groups");
+  return ((await response.json()) as { groups: Array<string> }).groups;
+}
+
+/** Spike only: the backend lets any signed-in user change any membership. */
+async function setMembership(props: {
+  userId: string;
+  groupId: string;
+  member: boolean;
+}): Promise<unknown> {
+  const response = await fetch("/api/groups", { method: "POST", body: JSON.stringify(props) });
+  return response.json();
+}
+
+/** AppSync Events has no wildcard over "my groups", so the client subscribes once per group. */
+async function appsyncSubscribeGroups(): Promise<Array<{ groupId: string; ok: boolean }>> {
+  const results: Array<{ groupId: string; ok: boolean }> = [];
+  for (const groupId of await listGroups()) {
+    const result = await appsyncSubscribe(`/spike/group/${groupId}`);
+    results.push({ groupId, ok: result.ok });
+  }
+  return results;
+}
+
 async function fetchToken(): Promise<string> {
   const response = await fetch("/api/token");
   return ((await response.json()) as { token: string }).token;
@@ -257,6 +290,7 @@ function record(props: {
   where: string;
   id: string;
   sentAt?: number;
+  text: string;
   bytes: number;
 }): void {
   const latencyMs = props.sentAt == null ? -1 : Date.now() - props.sentAt;
@@ -266,6 +300,7 @@ function record(props: {
     id: props.id,
     latencyMs,
     bytes: props.bytes,
+    text: props.text,
   });
   log(`${props.source} ${props.where} id=${props.id} latency=${latencyMs}ms`);
 }
@@ -275,9 +310,9 @@ async function loadConfig(): Promise<Config> {
   return config;
 }
 
-function safeParse(value: string): { id?: string; sentAt?: number } | undefined {
+function safeParse(value: string): { id?: string; sentAt?: number; text?: string } | undefined {
   try {
-    return JSON.parse(value) as { id?: string; sentAt?: number };
+    return JSON.parse(value) as { id?: string; sentAt?: number; text?: string };
   } catch {
     return undefined;
   }
@@ -314,6 +349,7 @@ document.querySelector("#connect-appsync")?.addEventListener("click", () => {
     const userId = await me();
     await appsyncSubscribe(`/spike/user/${userId}`);
     await appsyncSubscribe("/spike/broadcast");
+    await appsyncSubscribeGroups();
   })();
 });
 document.querySelector("#connect-apigw")?.addEventListener("click", () => {

@@ -22,5 +22,10 @@ export function onSubscribe(ctx) {
   }
   if (path === "/spike/broadcast" || path.startsWith("/spike/broadcast/")) return;
   if (userId != null && path === `/spike/user/${userId}`) return;
+  const groups = ctx.identity?.handlerContext?.groups;
+  if (groups != null && path.startsWith("/spike/group/")) {
+    const groupId = path.slice("/spike/group/".length);
+    if (groups.split(",").includes(groupId)) return;
+  }
   util.unauthorized();
 }

@@ -65,13 +65,22 @@ export class RealtimeSpikeStack extends Stack {
       },
     });
 
+    const memberships = new Table(this, "Memberships", {
+      partitionKey: { name: "pk", type: AttributeType.STRING },
+      sortKey: { name: "sk", type: AttributeType.STRING },
+      billingMode: BillingMode.PAY_PER_REQUEST,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const membershipsEnvironment = { MEMBERSHIPS_TABLE_NAME: memberships.tableName };
+
     const iotAuthorizer = new Nodejs26Function(this, "IotAuthorizer", {
       entry: `${__dirname}/iotAuthorizer.ts`,
       handler: "iotAuthorizer.handler",
       memorySize: 256,
       timeout: Duration.seconds(5),
-      environment: { SESSION_SECRET: sessionSecret },
+      environment: { SESSION_SECRET: sessionSecret, ...membershipsEnvironment },
     });
+    memberships.grantReadData(iotAuthorizer);
 
     const realtime = new Realtime(this, "Realtime", {
       scope: realtimeScope,
@@ -85,8 +94,9 @@ export class RealtimeSpikeStack extends Stack {
       handler: "appsyncAuthorizer.handler",
       memorySize: 256,
       timeout: Duration.seconds(5),
-      environment: { SESSION_SECRET: sessionSecret },
+      environment: { SESSION_SECRET: sessionSecret, ...membershipsEnvironment },
     });
+    memberships.grantReadData(appsyncAuthorizer);
 
     const { LAMBDA: AWS_LAMBDA, IAM } = AppSyncAuthorizationType;
     const eventApi = new EventApi(this, "EventApi", {
@@ -146,9 +156,10 @@ export class RealtimeSpikeStack extends Stack {
       handler: "connections.handler",
       memorySize: 256,
       timeout: Duration.seconds(5),
-      environment: { CONNECTIONS_TABLE_NAME: connections.tableName },
+      environment: { CONNECTIONS_TABLE_NAME: connections.tableName, ...membershipsEnvironment },
     });
-    connections.grantWriteData(apigwConnections);
+    connections.grantReadWriteData(apigwConnections);
+    memberships.grantReadData(apigwConnections);
 
     const webSocketApi = new WebSocketApi(this, "WebSocketApi", {
       connectRouteOptions: {
@@ -178,11 +189,13 @@ export class RealtimeSpikeStack extends Stack {
         APPSYNC_HTTP_DNS: eventApi.httpDns,
         APPSYNC_REALTIME_DNS: eventApi.realtimeDns,
         CONNECTIONS_TABLE_NAME: connections.tableName,
+        ...membershipsEnvironment,
         CONNECTIONS_BY_USER_INDEX: connectionsByUserIndexName,
         APIGW_CALLBACK_URL: webSocketStage.callbackUrl,
       },
     });
     connections.grantReadWriteData(api);
+    memberships.grantReadWriteData(api);
     webSocketApi.grantManageConnections(api);
     realtime.grantPublish(api);
     spikeNamespace.grantPublish(api);
