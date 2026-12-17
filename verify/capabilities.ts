@@ -1,8 +1,14 @@
-const baseUrl = (process.argv[2] ?? process.env.REALTIME_SPIKE_URL ?? "").replace(/\/+$/, "");
-if (baseUrl === "") {
-  console.error("Usage: bun verify.ts https://<distribution>.cloudfront.net");
-  process.exit(1);
-}
+import type { Session } from "./browser.ts";
+import {
+  call as browserCall,
+  openSession,
+  readBaseUrl,
+  waitFor as browserWaitFor,
+} from "./browser.ts";
+
+const baseUrl = readBaseUrl(
+  "Usage: bun verify/capabilities.ts https://<distribution>.cloudfront.net",
+);
 
 interface Check {
   readonly name: string;
@@ -19,11 +25,7 @@ interface Received {
 }
 
 const checks: Array<Check> = [];
-const view = new Bun.WebView({ backend: "chrome", width: 1000, height: 900 });
-await view.navigate(baseUrl);
-await waitFor({ expression: `typeof window.spike === "object"`, what: "the spike page" });
-
-await call(`spike.login("alice")`);
+const session: Session = await openSession({ baseUrl, name: "alice" });
 check({
   name: "sign in sets the HttpOnly cookie",
   ok: (await call<string>(`spike.me()`)) === "alice",
@@ -35,7 +37,7 @@ await apiGatewayChecks();
 await appsyncChecks();
 await sizeChecks();
 
-view.close();
+session.view.close();
 console.log("");
 for (const entry of checks)
   console.log(`${entry.ok ? "ok  " : "FAIL"} ${entry.name}: ${entry.detail}`);
@@ -273,39 +275,14 @@ function check(entry: Check): void {
   console.log(`${entry.ok ? "ok  " : "FAIL"} ${entry.name}: ${entry.detail}`);
 }
 
-async function call<TResult = unknown>(expression: string): Promise<TResult> {
-  const key = `r${Math.random().toString(36).slice(2)}`;
-  await view.evaluate(`(() => {
-    window.__results = window.__results ?? {};
-    (async () => {
-      try { window.__results.${key} = { ok: true, value: await (${expression}) }; }
-      catch (error) { window.__results.${key} = { ok: false, error: String(error) }; }
-    })();
-    return true;
-  })()`);
-  const result = (await waitFor({
-    expression: `window.__results.${key} ?? false`,
-    what: expression,
-    timeoutMs: 60_000,
-  })) as { ok: boolean; value?: TResult; error?: string };
-  if (!result.ok) throw new Error(`${expression} failed: ${result.error}`);
-  return result.value as TResult;
+function call<TResult = unknown>(expression: string): Promise<TResult> {
+  return browserCall<TResult>({ session, expression });
 }
 
-async function waitFor(props: {
-  expression: string;
-  what: string;
-  timeoutMs?: number;
+function waitFor(props: {
+  readonly expression: string;
+  readonly what: string;
+  readonly timeoutMs?: number;
 }): Promise<unknown> {
-  const deadline = Date.now() + (props.timeoutMs ?? 30_000);
-  while (Date.now() < deadline) {
-    try {
-      const value = await view.evaluate<unknown>(props.expression);
-      if (value !== false && value != null) return value;
-    } catch {
-      // the page is navigating
-    }
-    await Bun.sleep(300);
-  }
-  throw new Error(`Timed out waiting for ${props.what}`);
+  return browserWaitFor({ session, ...props });
 }

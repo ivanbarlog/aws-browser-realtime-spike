@@ -1,7 +1,7 @@
 import { createRealtimeAuthorizerHandler } from "@beesolve/realtime-server/authorizer";
 
-import { listGroupsForUser } from "./groups.ts";
-import { readCookie, verifySession } from "./session.ts";
+import { listGroupsForUser } from "../shared/groups.ts";
+import { readCookie, verifySession } from "../shared/session.ts";
 
 const secret = process.env.SESSION_SECRET ?? "";
 

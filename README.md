@@ -51,18 +51,14 @@ Tabs of one browser share the cookie, so the last sign-in wins for every tab. Si
 ## Layout
 
 ```
-app.ts, stack.ts         CDK app and stack
-channels.ts, session.ts  shared channel definition and the signed session cookie
-iotAuthorizer.ts         IoT Core custom authorizer
-appsyncAuthorizer.ts     AppSync Events Lambda authorizer
-appsyncHandlers.js       AppSync Events onPublish and onSubscribe handlers
-appsyncPublish.ts        SigV4-signed HTTP publish to AppSync Events
-apigw/                   API Gateway WebSocket authorizer, connection table and fan-out
-api/handler.ts           /api/login, /api/me, /api/token, /api/config, /api/publish
-site/                    the test page
-groups.ts                membership table access shared by all three transports
-verify.ts                capability checks
-verifyIsolation.ts       per-user isolation checks
-verifyGroups.ts          group fan-out and membership changes
-verifyRevocation.ts      how long a removed member keeps receiving
+app.ts, stack.ts          CDK app and stack
+shared/                   channel definition, signed session cookie, memberships (all three use them)
+iot/authorizer.ts         IoT Core custom authorizer
+appsync/                  AppSync Events: Lambda authorizer, handlers.js, SigV4 publish
+apigw/                    API Gateway WebSocket: authorizer, connections, membership mirror, publish
+api/handler.ts            /api/login, /api/me, /api/token, /api/config, /api/groups, /api/publish
+site/                     the test page and its build script
+verify/                   scripts that drive the deployed page in Chrome (Bun.WebView)
 ```
+
+`appsync/handlers.js` is the only JavaScript file. AppSync Events handlers run on the `APPSYNC_JS` runtime, which takes plain JavaScript, and CDK uploads the file as it is.

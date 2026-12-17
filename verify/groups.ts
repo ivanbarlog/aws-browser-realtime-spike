@@ -1,17 +1,11 @@
-const baseUrl = (process.argv[2] ?? process.env.REALTIME_SPIKE_URL ?? "").replace(/\/+$/, "");
-if (baseUrl === "") {
-  console.error("Usage: bun verifyGroups.ts https://<distribution>.cloudfront.net");
-  process.exit(1);
-}
+import type { Session } from "./browser.ts";
+import { call, openSession, readBaseUrl, waitFor } from "./browser.ts";
+
+const baseUrl = readBaseUrl("Usage: bun verify/groups.ts https://<distribution>.cloudfront.net");
 
 interface Received {
   readonly source: string;
   readonly text: string;
-}
-
-interface Session {
-  readonly name: string;
-  readonly view: InstanceType<typeof Bun.WebView>;
 }
 
 const transports = [
@@ -24,14 +18,14 @@ const failures: Array<string> = [];
 
 // Alice is in group-1 and group-2, bob is in group-2 and group-3. Both views share one cookie jar,
 // so each user signs in and connects before the next one signs in.
-const alice = await openSession("alice");
+const alice = await openSession({ baseUrl, name: "alice" });
 await setMembership({ session: alice, userId: "alice", groupId: "group-1", member: true });
 await setMembership({ session: alice, userId: "alice", groupId: "group-2", member: true });
 await setMembership({ session: alice, userId: "bob", groupId: "group-2", member: true });
 await setMembership({ session: alice, userId: "bob", groupId: "group-3", member: true });
 await setMembership({ session: alice, userId: "bob", groupId: "group-1", member: false });
 await connect(alice);
-const bob = await openSession("bob");
+const bob = await openSession({ baseUrl, name: "bob" });
 await connect(bob);
 
 section("members of a group receive it, others do not");
@@ -161,21 +155,6 @@ async function connect(session: Session): Promise<void> {
   if (!apigw.ok) throw new Error(`API Gateway connect failed for ${session.name}: ${apigw.error}`);
 }
 
-async function openSession(name: string): Promise<Session> {
-  const view = new Bun.WebView({ backend: "chrome", width: 800, height: 700 });
-  await view.navigate(baseUrl);
-  const session = { name, view };
-  await waitFor({
-    session,
-    expression: `typeof window.spike === "object"`,
-    what: "the spike page",
-  });
-  await call({ session, expression: `spike.login("${name}")` });
-  const me = await call<string>({ session, expression: `spike.me()` });
-  if (me !== name) throw new Error(`Expected ${name}, the session says ${me}`);
-  return session;
-}
-
 function describe(expected: { alice: number; bob: number }): string {
   const names = [expected.alice > 0 ? "alice" : undefined, expected.bob > 0 ? "bob" : undefined];
   const receivers = names.filter((name) => name != null);
@@ -189,46 +168,4 @@ function section(title: string): void {
 function report(props: { name: string; ok: boolean; detail: string }): void {
   if (!props.ok) failures.push(props.name);
   console.log(`${props.ok ? "ok  " : "FAIL"} ${props.name}: ${props.detail}`);
-}
-
-async function call<TResult = unknown>(props: {
-  session: Session;
-  expression: string;
-}): Promise<TResult> {
-  const key = `r${Math.random().toString(36).slice(2)}`;
-  await props.session.view.evaluate(`(() => {
-    window.__results = window.__results ?? {};
-    (async () => {
-      try { window.__results.${key} = { ok: true, value: await (${props.expression}) }; }
-      catch (error) { window.__results.${key} = { ok: false, error: String(error) }; }
-    })();
-    return true;
-  })()`);
-  const result = (await waitFor({
-    session: props.session,
-    expression: `window.__results.${key} ?? false`,
-    what: props.expression,
-    timeoutMs: 60_000,
-  })) as { ok: boolean; value?: TResult; error?: string };
-  if (!result.ok) throw new Error(`${props.expression} failed: ${result.error}`);
-  return result.value as TResult;
-}
-
-async function waitFor(props: {
-  session: Session;
-  expression: string;
-  what: string;
-  timeoutMs?: number;
-}): Promise<unknown> {
-  const deadline = Date.now() + (props.timeoutMs ?? 30_000);
-  while (Date.now() < deadline) {
-    try {
-      const value = await props.session.view.evaluate<unknown>(props.expression);
-      if (value !== false && value != null) return value;
-    } catch {
-      // the page is navigating
-    }
-    await Bun.sleep(300);
-  }
-  throw new Error(`Timed out waiting for ${props.what}`);
 }

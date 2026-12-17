@@ -15,6 +15,16 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true
   },
-  "include": ["*.ts", "api/*.ts", "apigw/*.ts", "site/*.ts", "site/src/*.ts"],
+  "include": [
+    "*.ts",
+    "api/*.ts",
+    "apigw/*.ts",
+    "appsync/*.ts",
+    "iot/*.ts",
+    "shared/*.ts",
+    "site/*.ts",
+    "site/src/*.ts",
+    "verify/*.ts"
+  ],
   "exclude": ["node_modules", "cdk.out", "site/dist"]
 }

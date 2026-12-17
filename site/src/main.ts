@@ -2,7 +2,7 @@ import { createRealtimeClient } from "@beesolve/realtime-client";
 import type { RealtimeClient } from "@beesolve/realtime-client";
 import { pahoTransport } from "@beesolve/realtime-client/paho";
 
-import { ping, realtimeScope } from "../../channels.ts";
+import { ping, realtimeScope } from "../../shared/channels.ts";
 
 interface Received {
   readonly source: string;

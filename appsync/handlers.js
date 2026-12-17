@@ -1,3 +1,5 @@
+// AppSync Events handlers run on the APPSYNC_JS runtime, which takes plain JavaScript. This is the
+// only JavaScript file of the spike, everything else is TypeScript. CDK uploads it as it is.
 import { util } from "@aws-appsync/utils";
 
 export function onPublish(ctx) {

@@ -1,6 +1,6 @@
 import type { APIGatewayAuthorizerResult, APIGatewayRequestAuthorizerEvent } from "aws-lambda";
 
-import { readCookie, verifySession } from "../session.ts";
+import { readCookie, verifySession } from "../shared/session.ts";
 
 const secret = process.env.SESSION_SECRET ?? "";
 

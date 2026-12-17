@@ -27,7 +27,7 @@ import { AttributeType, BillingMode, Table } from "aws-cdk-lib/aws-dynamodb";
 import { FunctionUrlAuthType } from "aws-cdk-lib/aws-lambda";
 import { Source } from "aws-cdk-lib/aws-s3-deployment";
 
-import { realtimeScope, sessionCookieName } from "./channels.ts";
+import { realtimeScope, sessionCookieName } from "./shared/channels.ts";
 
 const connectionsByUserIndexName = "byUser";
 
@@ -74,8 +74,8 @@ export class RealtimeSpikeStack extends Stack {
     const membershipsEnvironment = { MEMBERSHIPS_TABLE_NAME: memberships.tableName };
 
     const iotAuthorizer = new Nodejs26Function(this, "IotAuthorizer", {
-      entry: `${__dirname}/iotAuthorizer.ts`,
-      handler: "iotAuthorizer.handler",
+      entry: `${__dirname}/iot/authorizer.ts`,
+      handler: "authorizer.handler",
       memorySize: 256,
       timeout: Duration.seconds(5),
       environment: { SESSION_SECRET: sessionSecret, ...membershipsEnvironment },
@@ -90,8 +90,8 @@ export class RealtimeSpikeStack extends Stack {
     realtime.addToDistribution(site.distribution);
 
     const appsyncAuthorizer = new Nodejs26Function(this, "AppSyncAuthorizer", {
-      entry: `${__dirname}/appsyncAuthorizer.ts`,
-      handler: "appsyncAuthorizer.handler",
+      entry: `${__dirname}/appsync/authorizer.ts`,
+      handler: "authorizer.handler",
       memorySize: 256,
       timeout: Duration.seconds(5),
       environment: { SESSION_SECRET: sessionSecret, ...membershipsEnvironment },
@@ -121,7 +121,7 @@ export class RealtimeSpikeStack extends Stack {
     const spikeNamespace = new ChannelNamespace(this, "SpikeNamespace", {
       api: eventApi,
       channelNamespaceName: "spike",
-      code: Code.fromAsset(resolve(__dirname, "./appsyncHandlers.js")),
+      code: Code.fromAsset(resolve(__dirname, "./appsync/handlers.js")),
     });
     eventApi.addChannelNamespace("BrowserNamespace", {
       channelNamespaceName: "browser",

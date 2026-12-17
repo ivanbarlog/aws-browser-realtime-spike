@@ -2,7 +2,7 @@ import { BatchWriteCommand, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb
 import { toDynamoClient } from "@beesolve/dynamo-helpers";
 import type { APIGatewayProxyResultV2, APIGatewayProxyWebsocketEventV2 } from "aws-lambda";
 
-import { listGroupsForUser } from "../groups.ts";
+import { listGroupsForUser } from "../shared/groups.ts";
 
 const tableName = process.env.CONNECTIONS_TABLE_NAME ?? "";
 const dynamo = toDynamoClient();

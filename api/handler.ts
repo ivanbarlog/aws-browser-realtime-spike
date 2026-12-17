@@ -3,10 +3,10 @@ import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from "aws-lambda
 
 import { mirrorMembership } from "../apigw/membership.ts";
 import { publishToApiGateway } from "../apigw/publish.ts";
-import { publishToAppSync } from "../appsyncPublish.ts";
-import { ping, sessionCookieName } from "../channels.ts";
-import { listGroupsForUser, setMembership } from "../groups.ts";
-import { readCookie, signSession, verifySession } from "../session.ts";
+import { publishToAppSync } from "../appsync/publish.ts";
+import { ping, sessionCookieName } from "../shared/channels.ts";
+import { listGroupsForUser, setMembership } from "../shared/groups.ts";
+import { readCookie, signSession, verifySession } from "../shared/session.ts";
 
 const secret = process.env.SESSION_SECRET ?? "";
 const appsyncHttpDns = process.env.APPSYNC_HTTP_DNS ?? "";

@@ -1,7 +1,7 @@
 import { BatchWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { queryAll, toDynamoClient } from "@beesolve/dynamo-helpers";
 
-import { listGroupsForUser } from "../groups.ts";
+import { listGroupsForUser } from "../shared/groups.ts";
 
 const tableName = process.env.CONNECTIONS_TABLE_NAME ?? "";
 const byUserIndexName = process.env.CONNECTIONS_BY_USER_INDEX ?? "";

@@ -1,9 +1,15 @@
-const baseUrl = (process.argv[2] ?? process.env.REALTIME_SPIKE_URL ?? "").replace(/\/+$/, "");
+import type { Session } from "./browser.ts";
+import {
+  call as browserCall,
+  openSession,
+  readBaseUrl,
+  waitFor as browserWaitFor,
+} from "./browser.ts";
+
+const baseUrl = readBaseUrl(
+  "Usage: bun verify/revocation.ts https://<distribution>.cloudfront.net [minutes]",
+);
 const maxMinutes = Number(process.argv[3] ?? 12);
-if (baseUrl === "") {
-  console.error("Usage: bun verifyRevocation.ts https://<distribution>.cloudfront.net [minutes]");
-  process.exit(1);
-}
 
 interface Received {
   readonly source: string;
@@ -16,10 +22,7 @@ const transports = [
   { name: "apigw", source: "apigw" },
 ] as const;
 
-const view = new Bun.WebView({ backend: "chrome", width: 800, height: 700 });
-await view.navigate(baseUrl);
-await waitFor({ expression: `typeof window.spike === "object"`, what: "the spike page" });
-await call(`spike.login("bob")`);
+const session: Session = await openSession({ baseUrl, name: "bob" });
 await call(`spike.setMembership({ userId: "bob", groupId: "group-2", member: true })`);
 
 // Bob connects once and never reconnects. Then he is removed from group-2 and a message to the
@@ -66,45 +69,20 @@ for (const transport of transports) {
       : `${transport.name}: stopped delivering ${seconds(at - removedAt)}s after the removal`,
   );
 }
-view.close();
+session.view.close();
 
 function seconds(milliseconds: number): number {
   return Math.round(milliseconds / 1000);
 }
 
-async function call<TResult = unknown>(expression: string): Promise<TResult> {
-  const key = `r${Math.random().toString(36).slice(2)}`;
-  await view.evaluate(`(() => {
-    window.__results = window.__results ?? {};
-    (async () => {
-      try { window.__results.${key} = { ok: true, value: await (${expression}) }; }
-      catch (error) { window.__results.${key} = { ok: false, error: String(error) }; }
-    })();
-    return true;
-  })()`);
-  const result = (await waitFor({
-    expression: `window.__results.${key} ?? false`,
-    what: expression,
-    timeoutMs: 60_000,
-  })) as { ok: boolean; value?: TResult; error?: string };
-  if (!result.ok) throw new Error(`${expression} failed: ${result.error}`);
-  return result.value as TResult;
+function call<TResult = unknown>(expression: string): Promise<TResult> {
+  return browserCall<TResult>({ session, expression });
 }
 
-async function waitFor(props: {
-  expression: string;
-  what: string;
-  timeoutMs?: number;
+function waitFor(props: {
+  readonly expression: string;
+  readonly what: string;
+  readonly timeoutMs?: number;
 }): Promise<unknown> {
-  const deadline = Date.now() + (props.timeoutMs ?? 30_000);
-  while (Date.now() < deadline) {
-    try {
-      const value = await view.evaluate<unknown>(props.expression);
-      if (value !== false && value != null) return value;
-    } catch {
-      // the page is navigating
-    }
-    await Bun.sleep(300);
-  }
-  throw new Error(`Timed out waiting for ${props.what}`);
+  return browserWaitFor({ session, ...props });
 }

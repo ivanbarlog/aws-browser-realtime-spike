@@ -8,15 +8,15 @@
     "cdk": "cdk",
     "deploy": "bun run build:site && bun run cdk deploy --require-approval never --outputs-file outputs.json",
     "destroy": "bun run cdk destroy --force",
-    "verify": "bun verify.ts",
-    "verify:isolation": "bun verifyIsolation.ts",
     "type-check": "tsc --noEmit",
     "lint": "oxlint .",
     "fmt": "bun fmt --no-script",
     "check": "bun fmt --no-script --check && oxlint . && tsc --noEmit",
     "prepare": "husky",
-    "verify:groups": "bun verifyGroups.ts",
-    "verify:revocation": "bun verifyRevocation.ts"
+    "verify": "bun verify/capabilities.ts",
+    "verify:isolation": "bun verify/isolation.ts",
+    "verify:groups": "bun verify/groups.ts",
+    "verify:revocation": "bun verify/revocation.ts"
   },
   "dependencies": {
     "@aws-crypto/sha256-js": "6.0.1",
